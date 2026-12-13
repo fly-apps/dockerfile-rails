@@ -429,6 +429,10 @@ class DockerfileGenerator < Rails::Generators::Base
         missing.delete("yaml-dev")
       end
 
+      # ffi ships precompiled gems for Linux, which need no libffi-dev to
+      # install; the Dockerfile that Rails generates relies on that
+      missing.delete("libffi-dev") if precompiled_ffi?
+
       unless missing.empty?
         message = "The following packages are missing from the Dockerfile: #{missing.to_a.join(", ")}"
         STDERR.puts "\n" + shell.set_color(message, Thor::Shell::Color::RED, Thor::Shell::Color::BOLD)
@@ -758,6 +762,14 @@ private
     requirements << "chrome" if using_puppeteer?
     requirements << "charlock_holmes" if @gemfile.include? "charlock_holmes"
     requirements.join(" and ")
+  end
+
+  # true if Gemfile.lock resolves ffi to a precompiled gem for the Linux
+  # platforms images are built for, so nothing needs to be compiled
+  def precompiled_ffi?
+    return false unless File.exist?("Gemfile.lock")
+
+    IO.read("Gemfile.lock").match?(/^\s+ffi \([\w.]+-(x86_64|aarch64)-linux(-gnu)?\)$/)
   end
 
   def build_packages
